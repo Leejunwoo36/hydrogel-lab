@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d9488">
+<title>GtnSH + CaO₂ 하이드로젤 — 대화형 가상 실험</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#101828; --muted:#667085; --line:#e4e7ec;
+    --accent:#0d9488; --accent-soft:#ccfbf1; --sky:#0284c7; --ph:#7c3aed; --gel:#f59e0b;
+    --shadow:0 1px 2px rgba(16,24,40,.05), 0 8px 24px -12px rgba(16,24,40,.18);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+    -webkit-text-size-adjust:100%; line-height:1.5; padding-bottom:28px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 14px}
+  header{padding:20px 0 8px}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  h1{font-size:22px;font-size:clamp(19px,4.4vw,27px);line-height:1.28;margin:6px 0 6px;letter-spacing:-.01em}
+  h1 small{display:block;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:6px;line-height:1.5}
+  .disclaimer{
+    display:flex;gap:8px;align-items:flex-start;
+    background:#fffbeb;border:1px solid #fde68a;color:#7c4a03;
+    border-radius:12px;padding:9px 12px;font-size:12.5px;margin:10px 0 16px;
+  }
+  .disclaimer b{color:#92400e}
+  /* ---- 동작 상태 배지 (자바스크립트 실행 여부를 페이지 맨 위에서 바로 확인) ---- */
+  .status{
+    display:flex;gap:9px;align-items:flex-start;
+    border-radius:12px;padding:10px 12px;font-size:12.5px;margin:0 0 12px;line-height:1.5;
+    border:1px solid #fde68a;background:#fffbeb;color:#7c4a03;
+  }
+  .status .st-ico{font-size:15px;line-height:1.25;flex:0 0 auto}
+  .status b{display:block;font-weight:800;margin-bottom:2px}
+  .status .st-sub{display:block;opacity:.95}
+  .status .st-sub b{display:inline;font-weight:800}
+  .status.running{border-color:#bfdbfe;background:#eff6ff;color:#1e40af}
+  .status.ready{border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+  .status.error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+  .calc-line{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5;font-variant-numeric:tabular-nums}
+  .calc-line b{color:#344054;font-weight:700}
+  section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+  section h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  section h2 .tag{font-size:11px;font-weight:600;color:var(--muted);background:#f2f4f7;border-radius:999px;padding:2px 8px}
+  /* ---- controls ---- */
+  .preset-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .chip{
+    border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
+    padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;
+    transition:background .12s,border-color .12s,transform .06s;
+  }
+  .chip:active{transform:scale(.97)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .rng{margin:0 0 14px}
+  .rng:last-child{margin-bottom:0}
+  .rng-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}
+  .rng-head label{font-size:13.5px;font-weight:600}
+  .rng-head .val{font-size:13.5px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rng-head .val input{
+    width:66px;text-align:right;font:inherit;font-weight:700;color:var(--accent);
+    border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:#fbfcfd;
+  }
+  .rng-head .val input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .rng-head .val input::-webkit-outer-spin-button,
+  .rng-head .val input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .rng-head .val input{-moz-appearance:textfield;appearance:textfield}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;display:block;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent) var(--pct,40%),#e4e7ec var(--pct,40%))}
+  input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:#e4e7ec}
+  input[type=range]::-moz-range-progress{height:6px;border-radius:999px;background:var(--accent)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+    background:#fff;border:3px solid var(--accent);margin-top:-8px;box-shadow:0 1px 4px rgba(16,24,40,.25);cursor:grab;
+  }
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 1px 4px rgba(16,24,40,.25);cursor:grab}
+  input[type=range]:focus-visible{outline:2px solid var(--accent-soft);outline-offset:4px;border-radius:8px}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:-6px;margin-bottom:12px}
+  .hint b{color:#344054;font-weight:700}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfcfd}
+  .toggle .t-txt{font-size:13px;font-weight:600}
+  .toggle .t-sub{font-size:11.5px;color:var(--muted);font-weight:400}
+  .switch{position:relative;flex:0 0 auto;width:48px;height:28px}
+  .switch input{opacity:0;width:0;height:0;position:absolute}
+  .switch span{position:absolute;top:0;right:0;bottom:0;left:0;background:#d0d5dd;border-radius:999px;transition:background .15s;cursor:pointer}
+  .switch span::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .15s;box-shadow:0 1px 3px rgba(16,24,40,.3)}
+  .switch input:checked + span{background:var(--accent)}
+  .switch input:checked + span::after{transform:translateX(20px)}
+  .switch input:focus-visible + span{outline:2px solid var(--accent-soft);outline-offset:2px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btn{
+    flex:1 1 auto;min-width:132px;font:inherit;font-weight:700;font-size:13.5px;
+    border-radius:12px;padding:11px 14px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);
+    transition:transform .06s,background .12s;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.ghost{background:#fbfcfd;color:#475467}
+  .select-wrap{margin-bottom:12px}
+  select{
+    width:100%;font:inherit;font-size:13px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#fbfcfd;color:var(--ink);
+  }
+  /* ---- summary cards ---- */
+  .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:none;border:0;box-shadow:none;padding:0;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;box-shadow:var(--shadow)}
+  .card .k{font-size:11.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .card .v{font-size:23px;font-size:clamp(20px,5.4vw,26px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.15}
+  .card .v span.u{font-size:12px;font-weight:600;color:var(--muted);margin-left:4px;letter-spacing:0}
+  .card .s{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
+  .card.wide{grid-column:span 2}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  /* ---- charts ---- */
+  .chart-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+  .legend i{display:inline-flex;align-items:center;gap:4px;font-style:normal}
+  .legend b{display:inline-block;width:14px;height:3px;border-radius:2px}
+  .canvas-box{position:relative;margin-top:6px}
+  canvas{width:100%;display:block;height:280px;height:clamp(224px,46vw,330px);touch-action:pan-y}
+  .tooltip{
+    position:fixed;pointer-events:none;z-index:50;background:#101828f2;color:#fff;border-radius:10px;
+    padding:7px 10px;font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums;
+    box-shadow:0 6px 20px rgba(16,24,40,.3);opacity:0;transition:opacity .1s;max-width:220px;
+  }
+  .tooltip.show{opacity:1}
+  .tooltip .tt-t{font-weight:700;margin-bottom:3px}
+  .tooltip .tt-r{display:flex;justify-content:space-between;gap:10px}
+  /* ---- notes ---- */
+  .notes{font-size:12.5px;color:#344054}
+  .notes ul{margin:6px 0 0;padding-left:18px}
+  .notes li{margin:3px 0}
+  details{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+  summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--accent)}
+  table.eq{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
+  table.eq th,table.eq td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+  table.eq th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  footer{font-size:11px;color:var(--muted);text-align:center;padding:6px 14px 20px;line-height:1.6}
+  @media (min-width:640px){
+    .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .card.wide{grid-column:span 1}
+    section{padding:16px}
+  }
+  @media (min-width:900px){
+    .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ 동작 상태 배지 ============
+       자바스크립트가 실제로 도는지 맨 위에서 바로 알 수 있게 한다.
+       · 미리보기(Quick Look)·스크립트 차단 → 아래 ⚠️ 문구가 그대로 남는다
+       · 브라우저에서 정상 실행 → 바로 아래 스크립트가 ⏳ 로, 계산이 끝나면 ✅ 로 바꾼다 -->
+  <div class="status" id="statusBox" role="status" aria-live="polite">
+    <span class="st-ico" id="statusIco">⚠️</span>
+    <div>
+      <b id="statusTitle">미리보기 화면에서는 계산이 안 됩니다</b>
+      <span class="st-sub" id="statusSub">
+        지금 화면이 채팅 첨부나 파일 앱의 <b>미리보기(Quick Look)</b>라면 자바스크립트가 막혀 있어
+        슬라이더를 움직여도 숫자가 변하지 않습니다. 정상 실행되면 이 안내가
+        <b>“✅ 시뮬레이터 준비 완료”</b>로 바뀝니다 — 안 바뀌면 브라우저에서 링크로 열어 주세요.
+      </span>
+    </div>
+  </div>
+  <noscript>
+    <div class="status error" style="display:flex">
+      <span class="st-ico">⛔</span>
+      <div>
+        <b>이 화면은 자바스크립트가 꺼져 있어 계산이 안 됩니다</b>
+        <span class="st-sub">Safari·Chrome 같은 브라우저에서 열거나, 설정에서 자바스크립트를 켜 주세요.</span>
+      </div>
+    </div>
+  </noscript>
+  <script>
+  /* 자바스크립트 실행 여부를 가장 먼저 표시한다. 이후 스크립트에서 오류가 나도
+     window 의 error 이벤트가 그 내용을 배지에 그대로 보여 준다. */
+  (function () {
+    function setStatus(kind, title, sub) {
+      var box = document.getElementById("statusBox");
+      if (!box) return;
+      box.className = "status " + kind;
+      document.getElementById("statusIco").textContent =
+        kind === "ready" ? "✅" : (kind === "error" ? "❌" : "⏳");
+      document.getElementById("statusTitle").textContent = title;
+      document.getElementById("statusSub").innerHTML = sub || "";
+    }
+    window.__simStatus = setStatus;
+    setStatus("running", "자바스크립트 실행 확인 — 시뮬레이터 초기화 중…",
+      "이 문구가 보이면 브라우저에서 열린 것입니다. 잠시 뒤 “✅ 시뮬레이터 준비 완료”로 바뀌지 않으면 " +
+      "아래 오류 내용을 그대로 알려 주세요.");
+    window.addEventListener("error", function (e) {
+      var msg = (e && (e.message || (e.error && e.error.message))) || "알 수 없는 오류";
+      var at = (e && e.lineno) ? " (줄 " + e.lineno + ")" : "";
+      setStatus("error", "스크립트 오류로 계산이 멈췄습니다",
+        "<b>" + String(msg) + "</b>" + at + " — 이 화면을 캡처해 보내주시면 바로 고칠게요.");
+    });
+  })();
+  </script>
+
+  <header>
+    <div class="eyebrow">가상 실험 · Virtual Experiment</div>
+    <h1>GtnSH + CaO₂ 하이드로젤 대화형 시뮬레이터
+      <small>CaO₂ 질량 · Buffer B 부피 · GtnSH 농도 · 온도 · 초기 pH 를 직접 조절하며
+        60분 동안의 산소 발생, pH 변화, 젤화 시점을 실시간으로 확인합니다.</small>
+    </h1>
+    <div class="disclaimer">
+      <span>⚠️</span>
+      <div><b>학술적 정직성 고지</b> — 이 화면의 곡선과 숫자는 문헌 반응속도론에 기반한 <b>수치 시뮬레이션(가상 실험)</b>입니다.
+      실제 젤을 제조해 측정한 값이 아니며, 경향과 상대 비교용입니다.</div>
+    </div>
+  </header>
+
+  <!-- ================= 조작 패널 ================= -->
+  <section aria-labelledby="ctrl-h">
+    <h2 id="ctrl-h">실험 조건 조절 <span class="tag">캠프 프로토콜 100 μL 드롭</span></h2>
+
+    <div class="select-wrap">
+      <select id="condSelect" aria-label="Python 실험 조건 불러오기">
+        <option value="">▾ Python 실험 조건 불러오기 (BC-11 … A-3)</option>
+      </select>
+    </div>
+
+    <div class="preset-row" role="group" aria-label="Buffer B 프리셋">
+      <span style="font-size:11.5px;color:var(--muted);font-weight:600">Buffer B 프리셋</span>
+      <button class="chip" type="button" data-buf="60">60 μL</button>
+      <button class="chip" type="button" data-buf="120">120 μL</button>
+      <button class="chip" type="button" data-buf="240">240 μL</button>
+      <button class="chip" type="button" id="campBtn">캠프 조건으로 초기화</button>
+    </div>
+
+    <div class="rng">
+      <div class="rng-head">
+        <label for="cao2Range">CaO₂ 질량</label>
+        <div class="val"><input id="cao2Num" type="number" min="0" max="4" step="0.1" inputmode="decimal" aria-label="CaO₂ 질량 (mg)"> mg</div>
+      </div>
+      <input id="cao2Range" type="range" min="0" max="4" step="0.1" value="1.2" aria-label="CaO₂ 질량 (mg)">
+      <div class="hint" id="cao2Hint"></div>
+    </div>
+
+    <div class="rng">
+      <div class="rng-head">
+        <label for="bufRange">Buffer B 부피</label>
+        <div class="val"><input id="bufNum" type="number" min="40" max="300" step="1" inputmode="numeric" aria-label="Buffer B 부피 (μL)"> μL</div>
+      </div>
+      <input id="bufRange" type="range" min="40" max="300" step="1" value="120" aria-label="Buffer B 부피 (μL)">
+      <div class="hint" id="bufHint"></div>
+    </div>
+
+    <div class="rng">
+      <div class="rng-head">
+        <label for="gtnRange">GtnSH 드롭 농도</label>
+        <div class="val"><input id="gtnNum" type="number" min="1" max="8" step="0.1" inputmode="decimal" aria-label="GtnSH 드롭 농도 (wt%)"> wt%</div>
+      </div>
+      <input id="gtnRange" type="range" min="1" max="8" step="0.1" value="4" aria-label="GtnSH 드롭 농도 (wt%)">
+      <div class="hint" id="gtnHint"></div>
+    </div>
+
+    <div class="rng">
+      <div class="rng-head">
+        <label for="tempRange">반응 온도</label>
+        <div class="val"><input id="tempNum" type="number" min="20" max="42" step="0.5" inputmode="decimal" aria-label="반응 온도 (℃)"> ℃</div>
+      </div>
+      <input id="tempRange" type="range" min="20" max="42" step="0.5" value="37" aria-label="반응 온도 (℃)">
+      <div class="hint" id="tempHint"></div>
+    </div>
+
+    <div class="rng">
+      <div class="rng-head">
+        <label for="phRange">초기 버퍼 pH</label>
+        <div class="val"><input id="phNum" type="number" min="6.5" max="8" step="0.05" inputmode="decimal" aria-label="초기 버퍼 pH"></div>
+      </div>
+      <input id="phRange" type="range" min="6.5" max="8" step="0.05" value="7.4" aria-label="초기 버퍼 pH">
+      <div class="hint" id="phHint"></div>
+    </div>
+
+    <div class="toggle">
+      <div>
+        <div class="t-txt">반복 실험 오차 포함</div>
+        <div class="t-sub">batch 속도상수 변동(로그정규 σ=5%) + 젤화시간 판독오차 → 3회 반복 · 평균±표준편차</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="noiseToggle" checked aria-label="반복 실험 오차 포함">
+        <span></span>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="button" id="csvBtn">CSV 내려받기</button>
+      <button class="btn ghost" type="button" id="reseedBtn">🎲 오차 다시 뽑기</button>
+    </div>
+    <div class="calc-line" id="calcLine">계산 준비 중…</div>
+  </section>
+
+  <!-- ================= 요약 카드 ================= -->
+  <section class="cards" aria-label="핵심 요약">
+    <div class="card">
+      <div class="k"><span class="dot" style="background:var(--accent)"></span>60분 누적 O₂</div>
+      <div class="v" id="cO2">–<span class="u">mg/L</span></div>
+      <div class="s" id="cO2sd">–</div>
+    </div>
+    <div class="card">
+      <div class="k"><span class="dot" style="background:var(--sky)"></span>드롭당 O₂</div>
+      <div class="v" id="cUl">–<span class="u">μL</span></div>
+      <div class="s" id="cUlsd">100 μL 드롭 기준</div>
+    </div>
+    <div class="card">
+      <div class="k"><span class="dot" style="background:var(--ph)"></span>최종 pH (60분)</div>
+      <div class="v" id="cPH">–</div>
+      <div class="s" id="cPHsd">–</div>
+    </div>
+    <div class="card">
+      <div class="k"><span class="dot" style="background:var(--gel)"></span>젤화 시간</div>
+      <div class="v" id="cGel">–<span class="u">분</span></div>
+      <div class="s" id="cGelsd">–</div>
+    </div>
+    <div class="card wide">
+      <div class="k"><span class="dot" style="background:#475467"></span>드롭 내 CaO₂</div>
+      <div class="v" id="cConc">–<span class="u">mg/mL</span></div>
+      <div class="s" id="cConcs">–</div>
+    </div>
+  </section>
+
+  <!-- ================= O2 차트 ================= -->
+  <section aria-labelledby="o2-h">
+    <div class="chart-title">
+      <h2 id="o2-h" style="margin:0">산소 발생량 시간 곡선</h2>
+      <div class="legend">
+        <i><b style="background:var(--accent)"></b>평균</i>
+        <i><b style="background:var(--accent);opacity:.35"></b>반복</i>
+        <i><b style="background:var(--accent);opacity:.22;height:8px;border-radius:3px"></b>± 표준편차</i>
+        <i><b style="background:var(--gel)"></b>젤화 시점</i>
+      </div>
+    </div>
+    <div class="canvas-box">
+      <canvas id="chartO2" aria-label="시간에 따른 누적 산소 발생량 (mg/L, 드롭당 μL)"></canvas>
+    </div>
+  </section>
+
+  <!-- ================= pH 차트 ================= -->
+  <section aria-labelledby="ph-h">
+    <div class="chart-title">
+      <h2 id="ph-h" style="margin:0">pH 변화 곡선</h2>
+      <div class="legend">
+        <i><b style="background:var(--ph)"></b>평균 pH</i>
+        <i><b style="background:var(--ph);opacity:.35"></b>반복</i>
+        <i><b style="background:var(--gel)"></b>젤화 시점</i>
+      </div>
+    </div>
+    <div class="canvas-box">
+      <canvas id="chartPh" aria-label="시간에 따른 pH 변화"></canvas>
+    </div>
+  </section>
+
+  <!-- ================= 분석 메모 ================= -->
+  <section class="notes" aria-labelledby="note-h">
+    <h2 id="note-h" style="margin-bottom:6px">이 조건에서 계산된 값</h2>
+    <ul id="noteList"></ul>
+    <details>
+      <summary>모델·반응식 보기 (Python 모델과 동일)</summary>
+      <table class="eq">
+        <tr><th>① 수화</th><td class="mono">CaO₂ + 2H₂O → Ca(OH)₂ + H₂O₂<br>r₁ = k₁·C₀·(C/C₀)^(2/3)·10^(0.15(7.4−pH))</td></tr>
+        <tr><th>② 분해</th><td class="mono">2H₂O₂ → 2H₂O + O₂<br>r₂ = k₂·[H₂O₂], k₂ = k₂,₀·10^(0.30(pH−7.4))</td></tr>
+        <tr><th>③ 가교</th><td class="mono">2 RSH + H₂O₂ → RSSR + 2H₂O<br>r₃ = k₃·[H₂O₂]·[RS⁻], [RS⁻] = [SH]/(1+10^(pKa−pH))</td></tr>
+        <tr><th>④ 산소</th><td class="mono">dO₂/dt = 0.5·r₂</td></tr>
+        <tr><th>⑤ pH</th><td class="mono">pH = pH₀ + (2−η)(C₀−C)/β, η = 0.25·(w/4)^0.20</td></tr>
+        <tr><th>⑥ 젤화</th><td class="mono">X_eff = X + 0.020·(C₀−C) ≥ X_crit = 2.00·(w/4)^0.05</td></tr>
+        <tr><th>⑦ 온도</th><td class="mono">k = k₃₇ × exp[−(Ea/R)(1/T − 1/310.15 K)]<br>Ea: 수화 60 · 분해 75 · 가교 45 kJ/mol (37 ℃에서 f = 1)</td></tr>
+        <tr><th>프로토콜</th><td class="mono">드롭 CaO₂(mg/mL) = m × (10/V_B) ÷ 0.1 = m × 100/V_B<br>드롭 GtnSH(wt%) = 원액 wt% × 90/100</td></tr>
+        <tr><th>수치해석</th><td class="mono">4차 Runge–Kutta, Δt = 0.02분, 0~60분</td></tr>
+      </table>
+    </details>
+  </section>
+
+  <footer>
+    GtnSH + CaO₂ 산소 방출 하이드로젤 · 2026학년도 자율 학술제 가상 실험 도구<br>
+    반응속도론 모델·프로토콜·젤화 판정은 <span class="mono">hydrogel/params.py · conditions.py · model.py</span> 와 동일합니다.<br>
+    아이폰에서 <b>채팅 첨부·파일 앱 미리보기</b>로 열면 자바스크립트가 막혀 계산이 되지 않습니다 — 브라우저에서 웹 링크로 열어 주세요.
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   MODEL CORE (BEGIN)
+   hydrogel/params.py · conditions.py · model.py 의 1:1 JavaScript 이식.
+   - 상수·파라미터 기본값: params.py
+   - 프로토콜 변환식·실험 조건 목록: params.py Protocol / conditions.py
+   - RK4 반응속도론·pH·젤화 판정·반복 오차: model.py
+   DOM 을 전혀 건드리지 않으므로 같은 코드로 수치 검증을 할 수 있다.
+   ===================================================================== */
+const HydrogelCore = (function () {
+  "use strict";
+
+  /* ---- params.py: 물리·화학 상수 ---- */
+  const CONST = {
+    M_CaO2: 72.08,          // g/mol
+    M_O2: 32.00,            // g/mol
+    R_GAS: 0.082057,        // L·atm/(mol·K)
+    R_GAS_J: 8.314,         // J/(mol·K)
+    P_ATM: 1.0,
+    T_TEMP_C: 37.0,
+    O2_SOLUBILITY_MGL: 7.6,
+    V_DROP_UL: 100.0,       // 드롭 총 부피 (90 + 10)
+    V_GTNSH_UL: 90.0,
+    V_CAO2_UL: 10.0,
+    N_STEPS: 3000,          // t_end / dt = 60 / 0.02
+    REC_EVERY: 25,          // 0.5분마다 곡선 기록 (25 × 0.02)
+    T_END: 60.0,
+    DT: 0.02
+  };
+  CONST.V_MOLAR = CONST.R_GAS * (CONST.T_TEMP_C + 273.15) / CONST.P_ATM * 1000.0; // mL/mol @37℃
+
+  /* ---- params.py: Params 기본값 ---- */
+  const PARAMS = {
+    temperature_c: 37.0,
+    pH0: 7.4,
+    T_ref_c: 37.0,
+    Ea_hydrolysis_kJ: 60.0,
+    Ea_decomp_kJ: 75.0,
+    Ea_thiol_kJ: 45.0,
+    k_hydrolysis: 0.035,
+    n_shrink: 2.0 / 3.0,
+    q_pH_hydrolysis: 0.15,
+    k_decomp0: 0.015,
+    q_pH_decomp: 0.30,
+    k_thiol: 0.055,
+    pKa_SH: 8.3,
+    SH_content: 0.35,
+    x_crit0: 2.00,
+    n_xcrit: 0.05,
+    c_Ca_bridge: 0.020,
+    beta_buffer: 25.0,
+    eta_Ca_binding: 0.25,
+    n_eta: 0.20,
+    pH_max: 12.4,
+    sigma_batch_k: 0.05,
+    sigma_o2_rel: 0.02,
+    sigma_o2_abs: 1.5,
+    sigma_pH: 0.04,
+    sigma_tgel_rel: 0.05,
+    tgel_resolution: 3.0,
+    dt: 0.02,
+    t_end: 60.0,
+    base_seed: 20261229,
+    n_replicates: 3
+  };
+
+  /* ---- params.py: 단위 변환 ---- */
+  function caO2_mgmL_to_mM(conc_mg_per_mL) { return conc_mg_per_mL / CONST.M_CaO2 * 1000.0; }
+  function gtnsh_wt_to_SH_mM(wt_percent, sh_content) { return (wt_percent * 10.0) * sh_content; }
+  function o2_mM_to_mgL(o2_mM) { return o2_mM * CONST.M_O2; }
+  function vMolarAt(temp_c) {
+    const t = (temp_c === undefined) ? CONST.T_TEMP_C : temp_c;
+    return CONST.R_GAS * (t + 273.15) / CONST.P_ATM * 1000.0;
+  }
+  function o2_mM_to_mL_per_L(o2_mM, v_molar) {
+    return o2_mM * 1e-3 * ((v_molar === undefined) ? CONST.V_MOLAR : v_molar);
+  }
+  function o2_drop_uL(o2_mM, v_drop_ul, v_molar) {
+    const vd = (v_drop_ul === undefined) ? CONST.V_DROP_UL : v_drop_ul;
+    const vm = (v_molar === undefined) ? CONST.V_MOLAR : v_molar;
+    const mol = o2_mM * 1e-3 * (vd * 1e-6);
+    return mol * vm * 1e3;
+  }
+  /* ---- model.py: Arrhenius 온도 보정 (37 ℃ 기준 f = 1) ---- */
+  function temp_factor(ea_kJ, temp_c, t_ref_c) {
+    const tr = (t_ref_c === undefined) ? CONST.T_TEMP_C : t_ref_c;
+    return Math.exp(-(ea_kJ * 1000.0 / CONST.R_GAS_J) *
+                    (1.0 / (temp_c + 273.15) - 1.0 / (tr + 273.15)));
+  }
+
+  /* ---- params.py: Protocol (캠프 프로토콜) ---- */
+  function protocol(cfg) {
+    const m = cfg.caO2_mg, vb = cfg.bufferB_ul, dropWt = cfg.gtnsh_wt;
+    const mass_in_drop = m * (CONST.V_CAO2_UL / vb);
+    const conc = mass_in_drop / (CONST.V_DROP_UL / 1000.0);
+    return {
+      caO2_stock_mg: m,
+      buffer_b_ul: vb,
+      V_drop_ul: CONST.V_DROP_UL,
+      V_gtnsh_ul: CONST.V_GTNSH_UL,
+      V_caO2_ul: CONST.V_CAO2_UL,
+      gtnsh_stock_wt: dropWt / (CONST.V_GTNSH_UL / CONST.V_DROP_UL),
+      caO2_drop_mg: mass_in_drop,
+      caO2_drop_mg_per_mL: conc,
+      gtnsh_drop_wt: dropWt,
+      C0_mM: caO2_mgmL_to_mM(conc),
+      SH0_mM: gtnsh_wt_to_SH_mM(dropWt, PARAMS.SH_content)
+    };
+  }
+
+  /* ---- conditions.py: 14개 실험 조건 ---- */
+  const BUFFER_B_LEVELS = [60.0, 120.0, 240.0];
+  const CAO2_MASS_LEVELS = [0.0, 0.6, 1.2, 2.4];
+  const GTNSH_STOCK_LEVELS = [2.222, 4.444, 6.667];
+  const CONDITIONS = (function () {
+    const out = [];
+    for (let i = 0; i < CAO2_MASS_LEVELS.length; i++) {
+      for (let j = 0; j < GTNSH_STOCK_LEVELS.length; j++) {
+        out.push({
+          cond_id: "BC-" + (i + 1) + (j + 1),
+          group: "B군(CaO2 양)×C군(GtnSH 양)",
+          caO2_mg: CAO2_MASS_LEVELS[i],
+          bufferB_ul: 120.0,
+          gtnsh_wt: GTNSH_STOCK_LEVELS[j] * (CONST.V_GTNSH_UL / CONST.V_DROP_UL),
+          dropConc: CAO2_MASS_LEVELS[i] * 100.0 / 120.0
+        });
+      }
+    }
+    for (let k = 0; k < BUFFER_B_LEVELS.length; k++) {
+      const vb = BUFFER_B_LEVELS[k];
+      if (vb === 120.0) continue;               // 격자 BC-32 와 같은 조건
+      out.push({
+        cond_id: "A-" + (k + 1),
+        group: "A군(Buffer B 부피 변인)",
+        caO2_mg: 1.2,
+        bufferB_ul: vb,
+        gtnsh_wt: 4.0,
+        dropConc: 1.2 * 100.0 / vb
+      });
+    }
+    return out;
+  })();
+
+  /* ---- model.py: pH 모델 ---- */
+  function pH_from_conversion(p, C0, reacted, w) {
+    const eta = (w > 0) ? p.eta_Ca_binding * Math.pow(w / 4.0, p.n_eta) : 0.0;
+    const base_equiv = (2.0 - eta) * Math.max(reacted, 0.0);
+    const pH = p.pH0 + base_equiv / p.beta_buffer;
+    return Math.min(pH, p.pH_max);
+  }
+
+  /* ---- model.py: 미분방정식 우변 ---- */
+  function derivs(y, p, C0, w) {
+    const Cc = y[0], h = y[1], sh = y[2];
+    let r1 = 0.0;
+    if (C0 > 0 && Cc > 0) {
+      const shrink = Math.pow(Cc / C0, p.n_shrink);
+      const pH = pH_from_conversion(p, C0, C0 - Cc, w);
+      r1 = p.k_hydrolysis * C0 * shrink * Math.pow(10.0, p.q_pH_hydrolysis * (7.4 - pH));
+    }
+    const pH = pH_from_conversion(p, C0, C0 - Cc, w);
+
+    const k2 = p.k_decomp0 * Math.pow(10.0, p.q_pH_decomp * (pH - 7.4));
+    const r2 = k2 * h;
+
+    const alpha = 1.0 / (1.0 + Math.pow(10.0, p.pKa_SH - pH));
+    const r3 = p.k_thiol * h * sh * alpha;
+
+    const dC = -r1;
+    const dh = r1 - r2 - r3;
+    const dsh = -2.0 * r3;
+    const dx = r3;
+    const do2 = 0.5 * r2;
+    return [dC, dh, dsh, dx, do2];
+  }
+
+  /* ---- model.py: 4차 Runge-Kutta (음수는 0으로) ---- */
+  function rk4(y, p, C0, w, t, dt) {
+    const k1 = derivs(y, p, C0, w);
+    const y2 = [y[0] + 0.5 * dt * k1[0], y[1] + 0.5 * dt * k1[1], y[2] + 0.5 * dt * k1[2],
+                y[3] + 0.5 * dt * k1[3], y[4] + 0.5 * dt * k1[4]];
+    const k2 = derivs(y2, p, C0, w);
+    const y3 = [y[0] + 0.5 * dt * k2[0], y[1] + 0.5 * dt * k2[1], y[2] + 0.5 * dt * k2[2],
+                y[3] + 0.5 * dt * k2[3], y[4] + 0.5 * dt * k2[4]];
+    const k3 = derivs(y3, p, C0, w);
+    const y4 = [y[0] + dt * k3[0], y[1] + dt * k3[1], y[2] + dt * k3[2],
+                y[3] + dt * k3[3], y[4] + dt * k3[4]];
+    const k4 = derivs(y4, p, C0, w);
+    const out = new Array(5);
+    for (let i = 0; i < 5; i++) {
+      const v = y[i] + dt * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0;
+      out[i] = Math.max(v, 0.0);
+    }
+    return out;
+  }
+
+  /* ---- 재현 가능한 난수 (Python 은 numpy Generator, 여기서는 mulberry32) ---- */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeNormal(rand) {
+    return function () {
+      let u = 0.0, v = 0.0;
+      while (u === 0.0) u = rand();
+      while (v === 0.0) v = rand();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    };
+  }
+
+  function mean_sd(values) {
+    const v = values.filter(function (x) { return x !== null && x !== undefined && isFinite(x); });
+    const n = v.length;
+    if (n === 0) return { mean: NaN, sd: NaN, n: 0 };
+    if (n === 1) return { mean: v[0], sd: 0.0, n: 1 };
+    let s = 0.0;
+    for (let i = 0; i < n; i++) s += v[i];
+    const m = s / n;
+    let q = 0.0;
+    for (let i = 0; i < n; i++) q += (v[i] - m) * (v[i] - m);
+    return { mean: m, sd: Math.sqrt(q / (n - 1)), n: n };
+  }
+
+  /* ---- model.py: 1회 시뮬레이션 (반복 1회 = batch 1개) ---- */
+  function simulate_once(p, proto, rand, normal) {
+    const f_h = Math.exp(p.sigma_batch_k * normal());
+    const f_t = Math.exp(p.sigma_batch_k * normal());
+    const f_T1 = temp_factor(p.Ea_hydrolysis_kJ, p.temperature_c, p.T_ref_c);
+    const f_T2 = temp_factor(p.Ea_decomp_kJ, p.temperature_c, p.T_ref_c);
+    const f_T3 = temp_factor(p.Ea_thiol_kJ, p.temperature_c, p.T_ref_c);
+    const pe = Object.assign({}, p, {
+      k_hydrolysis: p.k_hydrolysis * f_h * f_T1,
+      k_decomp0: p.k_decomp0 * f_T2,
+      k_thiol: p.k_thiol * f_t * f_T3
+    });
+    const v_mol = vMolarAt(p.temperature_c);
+
+    const C0 = proto.C0_mM;
+    const SH0 = proto.SH0_mM;
+    const w = proto.gtnsh_drop_wt;
+    const x_crit = (w > 0) ? p.x_crit0 * Math.pow(w / 4.0, p.n_xcrit) : Infinity;
+
+    const nSteps = Math.round(p.t_end / p.dt);
+    let y = [C0, 0.0, SH0, 0.0, 0.0];
+
+    const times = [0.0];
+    const o2_mM = [0.0];
+    const pH_arr = [p.pH0];
+    let t_gel = null;
+    let h2o2_peak = 0.0;
+
+    for (let i = 1; i <= nSteps; i++) {
+      y = rk4(y, pe, C0, w, (i - 1) * p.dt, p.dt);
+      const t = i * p.dt;
+      if (y[1] > h2o2_peak) h2o2_peak = y[1];
+      if (t_gel === null && proto.caO2_drop_mg_per_mL > 0 &&
+          (y[3] + p.c_Ca_bridge * (C0 - y[0])) >= x_crit) {
+        t_gel = t;
+      }
+      if (i % CONST.REC_EVERY === 0) {
+        times.push(t);
+        o2_mM.push(y[4]);
+        pH_arr.push(pH_from_conversion(pe, C0, C0 - y[0], w));
+      }
+    }
+
+    // 젤화 시간 측정오차 (model.py: 상대오차 + 3초 판독 분해능)
+    let t_gel_meas = null;
+    if (t_gel !== null) {
+      let tv = t_gel * (1.0 + normal() * p.sigma_tgel_rel);
+      tv = Math.max(tv * 60.0, 0.0);
+      tv = Math.round(tv / p.tgel_resolution) * p.tgel_resolution;
+      t_gel_meas = tv / 60.0;
+    }
+
+    const o2_mgL = o2_mM.map(function (v) { return o2_mM_to_mgL(v); });
+    const o2_ul = o2_mM.map(function (v) { return o2_drop_uL(v, proto.V_drop_ul, v_mol); });
+
+    return {
+      times: times,
+      o2_mgL: o2_mgL,
+      o2_ul: o2_ul,
+      o2_mM: o2_mM,
+      pH: pH_arr,
+      t_gel_true: t_gel,
+      t_gel_min: t_gel_meas,
+      X_60min_mM: y[3],
+      H2O2_peak_mM: h2o2_peak,
+      v_molar: v_mol,
+      o2_60_mgL: o2_mgL[o2_mgL.length - 1],
+      o2_60_ul: o2_ul[o2_ul.length - 1],
+      pH_end: pH_arr[pH_arr.length - 1]
+    };
+  }
+
+  /* ---- 한 조건을 n회 반복 ---- */
+  function simulate(opts) {
+    const o = opts || {};
+    const cfg = {
+      caO2_mg: (o.caO2_mg === undefined) ? 1.2 : +o.caO2_mg,
+      bufferB_ul: (o.bufferB_ul === undefined) ? 120.0 : +o.bufferB_ul,
+      gtnsh_wt: (o.gtnsh_wt === undefined) ? 4.0 : +o.gtnsh_wt,
+      temp_c: (o.temp_c === undefined) ? PARAMS.temperature_c : +o.temp_c,
+      pH0: (o.pH0 === undefined) ? PARAMS.pH0 : +o.pH0,
+      seed: (o.seed === undefined) ? PARAMS.base_seed : (o.seed >>> 0),
+      replicates: (o.replicates === undefined) ? PARAMS.n_replicates : Math.max(1, o.replicates | 0),
+      noise: (o.noise === undefined) ? true : !!o.noise
+    };
+    const p = Object.assign({}, PARAMS, {
+      pH0: cfg.pH0,
+      temperature_c: cfg.temp_c,
+      sigma_batch_k: cfg.noise ? PARAMS.sigma_batch_k : 0.0,
+      sigma_o2_rel: cfg.noise ? PARAMS.sigma_o2_rel : 0.0,
+      sigma_o2_abs: cfg.noise ? PARAMS.sigma_o2_abs : 0.0,
+      sigma_pH: cfg.noise ? PARAMS.sigma_pH : 0.0,
+      sigma_tgel_rel: cfg.noise ? PARAMS.sigma_tgel_rel : 0.0,
+      tgel_resolution: cfg.noise ? PARAMS.tgel_resolution : 0.01
+    });
+    const proto = protocol(cfg);
+    const runs = [];
+    for (let r = 0; r < cfg.replicates; r++) {
+      const rand = mulberry32((cfg.seed + 7919 * r) >>> 0);
+      const normal = makeNormal(rand);
+      runs.push(simulate_once(p, proto, rand, normal));
+    }
+
+    const nT = runs[0].times.length;
+    const mean = { o2_mgL: new Array(nT), o2_ul: new Array(nT), pH: new Array(nT) };
+    const sd = { o2_mgL: new Array(nT), o2_ul: new Array(nT), pH: new Array(nT) };
+    for (let k = 0; k < nT; k++) {
+      const b = { o2: [], ul: [], ph: [] };
+      for (let r = 0; r < runs.length; r++) {
+        b.o2.push(runs[r].o2_mgL[k]);
+        b.ul.push(runs[r].o2_ul[k]);
+        b.ph.push(runs[r].pH[k]);
+      }
+      const s1 = mean_sd(b.o2), s2 = mean_sd(b.ul), s3 = mean_sd(b.ph);
+      mean.o2_mgL[k] = s1.mean; sd.o2_mgL[k] = s1.sd;
+      mean.o2_ul[k] = s2.mean; sd.o2_ul[k] = s2.sd;
+      mean.pH[k] = s3.mean; sd.pH[k] = s3.sd;
+    }
+
+    const sO2 = mean_sd(runs.map(function (r) { return r.o2_60_mgL; }));
+    const sUl = mean_sd(runs.map(function (r) { return r.o2_60_ul; }));
+    const sPH = mean_sd(runs.map(function (r) { return r.pH_end; }));
+    const sGel = mean_sd(runs.map(function (r) { return r.t_gel_min; }));
+    const sX = mean_sd(runs.map(function (r) { return r.X_60min_mM; }));
+
+    return {
+      cfg: cfg,
+      p: p,
+      proto: proto,
+      times: runs[0].times,
+      runs: runs,
+      mean: mean,
+      sd: sd,
+      summary: {
+        o2_60: sO2, o2_ul: sUl, pH_end: sPH, t_gel: sGel, X_60: sX,
+        dpH: sPH.mean - cfg.pH0,
+        v_molar: vMolarAt(cfg.temp_c),
+        droplet_uL: CONST.V_DROP_UL
+      }
+    };
+  }
+
+  return {
+    CONST: CONST, PARAMS: PARAMS, CONDITIONS: CONDITIONS,
+    protocol: protocol, simulate: simulate, simulate_once: simulate_once,
+    derivs: derivs, rk4: rk4, pH_from_conversion: pH_from_conversion,
+    temp_factor: temp_factor, vMolarAt: vMolarAt,
+    o2_mM_to_mgL: o2_mM_to_mgL, o2_drop_uL: o2_drop_uL,
+    caO2_mgmL_to_mM: caO2_mgmL_to_mM, gtnsh_wt_to_SH_mM: gtnsh_wt_to_SH_mM,
+    mean_sd: mean_sd, mulberry32: mulberry32, makeNormal: makeNormal
+  };
+})();
+if (typeof globalThis !== "undefined") { globalThis.HydrogelCore = HydrogelCore; }
+/* =====================================================================
+   MODEL CORE (END)
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   화면(UI) — 상태 · 입력 · 카드 · 차트 · CSV
+   --------------------------------------------------------------------- */
+(function () {
+  "use strict";
+  const C = HydrogelCore.CONST;
+  const el = function (id) { return document.getElementById(id); };
+
+  const state = {
+    caO2: 1.2, buf: 120, gtn: 4.0, temp: 37.0, ph: 7.4,
+    noise: true, seedOffset: 0
+  };
+  let model = null;
+  let hoverT = null;
+  const charts = {};
+
+  /* ---------------- 입력 ---------------- */
+  const SPEC = {
+    caO2: { id: "cao2", min: 0, max: 4, step: 0.1, dec: 1 },
+    buf: { id: "buf", min: 40, max: 300, step: 1, dec: 0 },
+    gtn: { id: "gtn", min: 1, max: 8, step: 0.1, dec: 1 },
+    temp: { id: "temp", min: 20, max: 42, step: 0.5, dec: 1 },
+    ph: { id: "ph", min: 6.5, max: 8, step: 0.05, dec: 2 }
+  };
+
+  function clamp(v, s) {
+    if (!isFinite(v)) return null;
+    const q = Math.round(v / s.step) * s.step;
+    return Math.min(s.max, Math.max(s.min, +q.toFixed(4)));
+  }
+
+  function paintRange(rangeEl) {
+    const min = +rangeEl.min, max = +rangeEl.max, v = +rangeEl.value;
+    rangeEl.style.setProperty("--pct", ((v - min) / (max - min) * 100) + "%");
+  }
+
+  function setState(key, value, opts) {
+    const s = SPEC[key];
+    const v = clamp(value, s);
+    if (v === null) return;
+    state[key] = v;
+    const id = s.id;
+    const rangeEl = el(id + "Range"), numEl = el(id + "Num");
+    if (rangeEl) { rangeEl.value = String(v); paintRange(rangeEl); }
+    if (numEl && document.activeElement !== numEl) numEl.value = v.toFixed(s.dec);
+    if (!opts || opts.compute !== false) scheduleCompute();
+  }
+
+  function syncAllInputs() {
+    Object.keys(SPEC).forEach(function (k) { setState(k, state[k], { compute: false }); });
+    el("noiseToggle").checked = state.noise;
+  }
+
+  /* 계산 스케줄러
+     - 슬라이더를 빠르게 움직일 때 매 프레임 계산하면 화면이 끊기므로(계산 1회 ≈ 수십 ms)
+       최소 90 ms 간격으로 계산하고, 입력이 계속 들어오면 마지막 값으로 한 번 더 계산한다.
+     - 계산이 끝나면 상단 배지를 “준비 완료”로 바꾸고, 조작 패널 아래에
+       “계산 완료 시각 · 현재 조건 · 계산 시간”을 남긴다(입력이 실제로 먹히는지 눈으로 확인). */
+  let computeTimer = null;
+  let lastComputeAt = 0;
+  let computeDirty = false;
+  const COMPUTE_GAP_MS = 90;
+
+  function nowMs() {
+    return (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  }
+
+  function scheduleCompute() {
+    if (computeTimer) { computeDirty = true; return; }
+    const gap = Date.now() - lastComputeAt;
+    if (gap >= COMPUTE_GAP_MS) { runCompute(); return; }
+    computeDirty = true;
+    computeTimer = setTimeout(function () {
+      computeTimer = null;
+      if (computeDirty) runCompute();
+    }, COMPUTE_GAP_MS - gap);
+  }
+
+  function runCompute() {
+    computeDirty = false;
+    computeTimer = null;
+    const t0 = nowMs();
+    try {
+      recompute();
+      const ms = nowMs() - t0;
+      lastComputeAt = Date.now();
+      renderCalcLine(ms);
+      if (window.__simStatus) {
+        window.__simStatus("ready", "✅ 시뮬레이터 준비 완료",
+          "슬라이더를 움직이면 바로 다시 계산됩니다. 조작 패널 아래 “계산 완료” 줄의 시각·값이 " +
+          "바뀌면 정상 동작입니다.");
+      }
+    } catch (err) {
+      if (window.__simStatus) {
+        window.__simStatus("error", "계산 중 오류가 났습니다",
+          "<b>" + String((err && err.message) || err) + "</b> — 이 화면을 캡처해 보내주시면 바로 고칠게요.");
+      }
+      throw err;
+    }
+  }
+
+  function renderCalcLine(ms) {
+    const d = new Date();
+    const p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    el("calcLine").innerHTML =
+      "✅ 계산 완료 <b>" + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + "</b> · CaO₂ " +
+      fx(state.caO2, 1) + " mg · Buffer B " + fx(state.buf, 0) + " μL · GtnSH " + fx(state.gtn, 1) +
+      " wt% · " + fx(state.temp, 1) + " ℃ · pH " + fx(state.ph, 2) + " · " + model.runs.length +
+      "회 반복 · " + (ms / 1000).toFixed(2) + "초";
+  }
+
+  /* ---------------- 계산 ---------------- */
+  function recompute() {
+    model = HydrogelCore.simulate({
+      caO2_mg: state.caO2,
+      bufferB_ul: state.buf,
+      gtnsh_wt: state.gtn,
+      temp_c: state.temp,
+      pH0: state.ph,
+      replicates: state.noise ? 3 : 1,
+      noise: state.noise,
+      seed: (20261229 + state.seedOffset) >>> 0
+    });
+    renderHints();
+    renderCards();
+    renderNotes();
+    renderCharts();
+    if (hoverT !== null) showHoverLabel();
+  }
+
+  /* ---------------- 숫자 서식 ---------------- */
+  function fx(v, d) { return (isFinite(v) ? v.toFixed(d) : "–"); }
+  function pm(m, s, d, unit) {
+    if (!isFinite(m)) return "–";
+    if (!state.noise) return (unit || "");
+    return "± " + fx(s, d) + (unit ? " " + unit : "");
+  }
+
+  /* ---------------- 값 힌트 ---------------- */
+  function renderHints() {
+    const pr = model.proto;
+    el("cao2Hint").innerHTML =
+      "드롭(100 μL) 안 CaO₂ <b>" + fx(pr.caO2_drop_mg, 3) + " mg</b> · " +
+      "<b>" + fx(pr.caO2_drop_mg_per_mL, 2) + " mg/mL</b> · " + fx(pr.C0_mM, 2) + " mM";
+    el("bufHint").innerHTML =
+      "CaO₂ " + fx(pr.caO2_drop_mg, 3) + " mg 을 Buffer B " + fx(pr.buffer_b_ul, 0) +
+      " μL 에 현탁 → 10 μL 분주 · <b>드롭 농도 = 질량 × 100 / V<sub>B</sub></b>";
+    el("gtnHint").innerHTML =
+      "원액 <b>" + fx(pr.gtnsh_stock_wt, 2) + " wt%</b> 를 90 μL 분주 (90/100 희석) · " +
+      "드롭 내 티올 <b>" + fx(pr.SH0_mM, 1) + " mM</b>";
+    const f1 = HydrogelCore.temp_factor(60, state.temp), f2 = HydrogelCore.temp_factor(75, state.temp),
+          f3 = HydrogelCore.temp_factor(45, state.temp);
+    el("tempHint").innerHTML =
+      "37 ℃ 대비 속도상수 ×<b>" + f1.toFixed(2) + "</b>(수화) · ×<b>" + f2.toFixed(2) +
+      "</b>(분해) · ×<b>" + f3.toFixed(2) + "</b>(가교) · Arrhenius 보정";
+    el("phHint").innerHTML =
+      "버퍼 A/B 로 맞춘 초기 pH · <b>pH 상승 = Ca(OH)₂ 생성 − 완충(β 25 mM/pH)</b>";
+    document.querySelectorAll(".chip[data-buf]").forEach(function (b) {
+      b.classList.toggle("on", Math.abs(+b.dataset.buf - state.buf) < 0.5);
+    });
+  }
+
+  /* ---------------- 요약 카드 ---------------- */
+  function renderCards() {
+    const s = model.summary;
+    el("cO2").innerHTML = fx(s.o2_60.mean, 1) + '<span class="u">mg/L</span>';
+    el("cO2sd").textContent = state.noise
+      ? "평균 ± " + fx(s.o2_60.sd, 1) + " (n=" + s.o2_60.n + ")"
+      : "단일 계산 (오차 미포함)";
+    el("cUl").innerHTML = fx(s.o2_ul.mean, 2) + '<span class="u">μL</span>';
+    el("cUlsd").textContent = state.noise
+      ? "± " + fx(s.o2_ul.sd, 2) + " · 100 μL 드롭 1방울"
+      : "100 μL 드롭 1방울";
+    el("cPH").textContent = fx(s.pH_end.mean, 2);
+    el("cPHsd").textContent = (state.noise ? "± " + fx(s.pH_end.sd, 2) + " · " : "") +
+      "ΔpH " + (s.dpH >= 0 ? "+" : "") + fx(s.dpH, 2);
+    const gel = s.t_gel;
+    if (gel.n === 0) {
+      el("cGel").innerHTML = '<span style="font-size:15px">60분 내 없음</span>';
+      el("cGelsd").textContent = "관찰 시간(60분) 안에 임계 가교밀도 미도달";
+    } else {
+      el("cGel").innerHTML = fx(gel.mean, 1) + '<span class="u">분</span>';
+      el("cGelsd").textContent = (state.noise && gel.n > 1 ? "± " + fx(gel.sd, 1) + " · " : "") +
+        (gel.n < model.runs.length ? gel.n + "/" + model.runs.length + "회 젤화" : "vial tilt 판정");
+    }
+    el("cConc").innerHTML = fx(model.proto.caO2_drop_mg_per_mL, 2) + '<span class="u">mg/mL</span>';
+    el("cConcs").textContent = fx(model.proto.C0_mM, 2) + " mM · 드롭당 " +
+      fx(model.proto.caO2_drop_mg, 3) + " mg";
+  }
+
+  /* ---------------- 분석 메모 ---------------- */
+  function renderNotes() {
+    const s = model.summary, pr = model.proto;
+    const li = [];
+    li.push("CaO₂ " + fx(state.caO2, 1) + " mg 을 Buffer B " + fx(state.buf, 0) +
+      " μL 에 현탁해 10 μL 를 90 μL GtnSH 용액에 넣었으므로, 드롭(100 μL) 안 CaO₂ 는 <b>" +
+      fx(pr.caO2_drop_mg_per_mL, 2) + " mg/mL</b> (" + fx(pr.C0_mM, 2) + " mM)입니다.");
+    li.push("GtnSH 는 드롭에서 " + fx(state.gtn, 1) + " wt% (원액 " + fx(pr.gtnsh_stock_wt, 2) +
+      " wt% 90 μL)이고, 티올 농도는 " + fx(pr.SH0_mM, 1) + " mM 입니다.");
+    li.push("60분 누적 산소 발생량은 <b>" + fx(s.o2_60.mean, 1) + " mg/L</b> — 드롭 1방울당 기체 <b>" +
+      fx(s.o2_ul.mean, 2) + " μL</b> 에 해당합니다 (37 ℃ 기준 몰부피 " +
+      fx(s.v_molar, 0) + " mL/mol).");
+    if (s.o2_60.mean > C.O2_SOLUBILITY_MGL) {
+      li.push("용존산소 포화(≈" + C.O2_SOLUBILITY_MGL + " mg/L)를 넘는 양은 물에 녹지 않고 기포로 빠져나가므로, " +
+        "실제 DO 미터로는 " + C.O2_SOLUBILITY_MGL + " mg/L 부근에서 포화되어 보입니다.");
+    }
+    li.push("pH 는 " + fx(state.ph, 2) + " → " + fx(s.pH_end.mean, 2) + " (ΔpH " +
+      (s.dpH >= 0 ? "+" : "") + fx(s.dpH, 2) + ") 로 " +
+      (s.dpH >= 0.05 ? "상승" : (s.dpH <= -0.05 ? "하강" : "거의 변화 없음")) +
+      " — CaO₂ 수화로 생긴 Ca(OH)₂ 가 버퍼(β = 25 mM/pH)를 넘어설 때 올라갑니다.");
+    if (s.t_gel.n === 0) {
+      li.push("이 조건에서는 60분 안에 젤화점(가교밀도 X_crit)에 도달하지 않았습니다" +
+        (state.caO2 === 0 ? " — CaO₂ 가 0 이면 H₂O₂ 가 생기지 않아 가교가 진행되지 않습니다." : "."));
+    } else {
+      li.push("젤화 시점은 <b>" + fx(s.t_gel.mean, 1) + "분</b> — 가교 농도 X 가 60분에 " +
+        fx(s.X_60.mean, 2) + " mM 까지 올라갔습니다.");
+    }
+    el("noteList").innerHTML = li.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  }
+
+  /* ---------------- 차트 공통 ---------------- */
+  function layout(W) {
+    const narrow = W < 430;
+    return { l: narrow ? 46 : 58, r: narrow ? 44 : 62, t: 26, b: 36 };
+  }
+  function setup(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const W = Math.max(300, rect.width);
+    const H = Math.max(180, rect.height);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    return { ctx: ctx, W: W, H: H };
+  }
+  function niceStep(range, target) {
+    if (!(range > 0)) return 1;
+    const raw = range / target;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / mag;
+    const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return m * mag;
+  }
+  function tickList(min, max, target) {
+    const step = niceStep(max - min, target);
+    const out = [];
+    const start = Math.ceil(min / step - 1e-9) * step;
+    for (let v = start; v <= max + step * 1e-6; v += step) out.push(+v.toFixed(10));
+    return { list: out, step: step };
+  }
+  function fmtTick(v, step) {
+    if (Math.abs(v) < 1e-9) return "0";
+    if (step >= 1) return String(Math.round(v));
+    const d = Math.min(3, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
+    return v.toFixed(d);
+  }
+  function path(ctx, pts) {
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+      else ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+  }
+
+  function drawAxes(ctx, W, H, pad, xTicks, yTicks, yFmt, xLabel, yLabel, opts) {
+    const o = opts || {};
+    ctx.font = "10.5px -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif";
+    ctx.textBaseline = "middle";
+    // 그리드
+    ctx.strokeStyle = "#eef1f6";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < yTicks.list.length; i++) {
+      const y = yTicks.y(yTicks.list[i]);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    }
+    for (let i = 0; i < xTicks.list.length; i++) {
+      const x = xTicks.x(xTicks.list[i]);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
+    }
+    // 축선
+    ctx.strokeStyle = "#cfd6e4";
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b);
+    ctx.stroke();
+    if (o.rightAxis) {
+      ctx.beginPath();
+      ctx.moveTo(W - pad.r, pad.t); ctx.lineTo(W - pad.r, H - pad.b); ctx.stroke();
+    }
+    // 눈금 글자
+    ctx.fillStyle = "#667085";
+    ctx.textAlign = "right";
+    for (let i = 0; i < yTicks.list.length; i++) {
+      ctx.fillText(yFmt(yTicks.list[i]), pad.l - 6, yTicks.y(yTicks.list[i]));
+    }
+    ctx.textAlign = "left";
+    if (o.rightAxis) {
+      for (let i = 0; i < yTicks.list.length; i++) {
+        ctx.fillText(o.rightFmt(yTicks.list[i]), W - pad.r + 6, yTicks.y(yTicks.list[i]));
+      }
+    }
+    ctx.textAlign = "center";
+    for (let i = 0; i < xTicks.list.length; i++) {
+      ctx.fillText(fmtTick(xTicks.list[i], xTicks.step), xTicks.x(xTicks.list[i]), H - pad.b + 13);
+    }
+    // 축 이름
+    ctx.fillStyle = "#475467";
+    ctx.font = "11px -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif";
+    ctx.fillText(xLabel, (pad.l + W - pad.r) / 2, H - 6);
+    ctx.save();
+    ctx.translate(11, (pad.t + H - pad.b) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.fillText(yLabel, 0, 0);
+    ctx.restore();
+    if (o.rightAxis) {
+      ctx.save();
+      ctx.translate(W - 8, (pad.t + H - pad.b) / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.fillText(o.rightLabel, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  function drawGelMarker(ctx, W, H, pad, xOf, tGel) {
+    if (tGel === null || tGel === undefined || !isFinite(tGel)) return;
+    if (tGel < 0 || tGel > C.T_END) return;
+    const x = xOf(tGel);
+    ctx.save();
+    ctx.strokeStyle = "rgba(245,158,11,.9)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
+    ctx.setLineDash([]);
+    const label = "젤화 " + tGel.toFixed(1) + "분";
+    ctx.font = "700 10.5px -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif";
+    const tw = ctx.measureText(label).width;
+    let bx = x + 5;
+    if (bx + tw + 12 > W - pad.r) bx = x - tw - 17;
+    ctx.fillStyle = "#f59e0b";
+    roundRect(ctx, bx, pad.t + 2, tw + 12, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, bx + 6, pad.t + 11.5);
+    ctx.restore();
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function seriesPts(times, values, xOf, yOf) {
+    const pts = new Array(times.length);
+    for (let i = 0; i < times.length; i++) pts[i] = [xOf(times[i]), yOf(values[i])];
+    return pts;
+  }
+
+  /* ---------------- O₂ 차트 ---------------- */
+  function drawO2() {
+    const canvas = el("chartO2");
+    const s = setup(canvas);
+    const ctx = s.ctx, W = s.W, H = s.H, pad = layout(W);
+    const times = model.times, mean = model.mean.o2_mgL, sd = model.sd.o2_mgL;
+
+    let yMaxRaw = 0;
+    for (let i = 0; i < mean.length; i++) {
+      yMaxRaw = Math.max(yMaxRaw, mean[i] + (sd[i] || 0));
+    }
+    model.runs.forEach(function (r) {
+      r.o2_mgL.forEach(function (v) { yMaxRaw = Math.max(yMaxRaw, v); });
+    });
+    yMaxRaw = Math.max(yMaxRaw, 1.0);
+    const step = niceStep(yMaxRaw * 1.08, 4);
+    const yMax = Math.ceil(yMaxRaw * 1.08 / step) * step;
+
+    const xOf = function (t) { return pad.l + (t / 60) * (W - pad.l - pad.r); };
+    const yOf = function (v) { return H - pad.b - (v / yMax) * (H - pad.t - pad.b); };
+
+    const xTicks = { list: [0, 10, 20, 30, 40, 50, 60], step: 10, x: xOf };
+    const yTicks = { list: tickList(0, yMax, 5).list, step: step, x: xOf, y: yOf };
+
+    drawAxes(ctx, W, H, pad, xTicks, yTicks, function (v) { return fmtTick(v, step); },
+      "반응 시간 (분)", "누적 O₂ (mg/L)",
+      {
+        rightAxis: true,
+        rightLabel: "드롭당 O₂ (μL)",
+        rightFmt: function (v) { return (v * s0_ulPerMgL()).toFixed(v * s0_ulPerMgL() < 10 ? 1 : 0); }
+      });
+
+    // 용존산소 포화 참고선
+    if (yMax > C.O2_SOLUBILITY_MGL * 1.15) {
+      const ySat = yOf(C.O2_SOLUBILITY_MGL);
+      ctx.save();
+      ctx.strokeStyle = "#94a3b8";
+      ctx.setLineDash([2, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, ySat); ctx.lineTo(W - pad.r, ySat); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#7b8794";
+      ctx.font = "10px -apple-system,BlinkMacSystemFont,sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("용존산소 포화 ≈" + C.O2_SOLUBILITY_MGL + " mg/L", W - pad.r - 4, ySat - 2);
+      ctx.restore();
+    }
+
+    // ±SD 밴드
+    if (state.noise) {
+      ctx.beginPath();
+      for (let i = 0; i < times.length; i++) {
+        const y = yOf(mean[i] + sd[i]);
+        if (i === 0) ctx.moveTo(xOf(times[i]), y); else ctx.lineTo(xOf(times[i]), y);
+      }
+      for (let i = times.length - 1; i >= 0; i--) {
+        ctx.lineTo(xOf(times[i]), yOf(Math.max(0, mean[i] - sd[i])));
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(13,148,136,.15)";
+      ctx.fill();
+    }
+
+    // 반복 곡선
+    ctx.strokeStyle = "rgba(13,148,136,.32)";
+    ctx.lineWidth = 1;
+    model.runs.forEach(function (r) {
+      path(ctx, seriesPts(times, r.o2_mgL, xOf, yOf));
+      ctx.stroke();
+    });
+
+    // 평균 곡선
+    const meanPts = seriesPts(times, mean, xOf, yOf);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(xOf(0), yOf(0));
+    meanPts.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+    ctx.lineTo(xOf(times[times.length - 1]), yOf(0));
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.t, 0, H - pad.b);
+    grad.addColorStop(0, "rgba(13,148,136,.18)");
+    grad.addColorStop(1, "rgba(13,148,136,.01)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = "#0d9488";
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = "round";
+    path(ctx, meanPts);
+    ctx.stroke();
+
+    // 젤화 마커 + 곡선 위 점
+    const tg = model.summary.t_gel.n > 0 ? model.summary.t_gel.mean : null;
+    drawGelMarker(ctx, W, H, pad, xOf, tg);
+    if (tg !== null && tg <= 60) {
+      const idx = Math.min(times.length - 1, Math.max(0, Math.round(tg / (C.T_END / (times.length - 1)))));
+      ctx.beginPath();
+      ctx.arc(xOf(tg), yOf(mean[idx]), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    charts.o2 = { pad: pad, W: W, H: H, xOf: xOf, yOf: yOf, yMax: yMax };
+  }
+  function s0_ulPerMgL() {
+    return (1 / C.M_O2) * 1e-3 * (C.V_DROP_UL * 1e-6) * model.summary.v_molar * 1e3;
+  }
+
+  /* ---------------- pH 차트 ---------------- */
+  function drawPH() {
+    const canvas = el("chartPh");
+    const s = setup(canvas);
+    const ctx = s.ctx, W = s.W, H = s.H, pad = layout(W);
+    const times = model.times, mean = model.mean.pH, sd = model.sd.pH;
+
+    let lo = state.ph, hi = state.ph;
+    for (let i = 0; i < mean.length; i++) {
+      lo = Math.min(lo, mean[i] - (sd[i] || 0));
+      hi = Math.max(hi, mean[i] + (sd[i] || 0));
+    }
+    model.runs.forEach(function (r) {
+      r.pH.forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+    });
+    const padV = Math.max(0.08, (hi - lo) * 0.18);
+    let yMin = Math.floor((lo - padV) * 20) / 20;
+    let yMax = Math.ceil((hi + padV) * 20) / 20;
+    if (yMax - yMin < 0.4) { yMin = Math.floor(state.ph * 10 - 2) / 10; yMax = yMin + 0.4; }
+
+    const xOf = function (t) { return pad.l + (t / 60) * (W - pad.l - pad.r); };
+    const yOf = function (v) { return H - pad.b - ((v - yMin) / (yMax - yMin)) * (H - pad.t - pad.b); };
+    const xTicks = { list: [0, 10, 20, 30, 40, 50, 60], step: 10, x: xOf };
+    const yt = tickList(yMin, yMax, 4);
+    const yTicks = { list: yt.list, step: yt.step, x: xOf, y: yOf };
+
+    drawAxes(ctx, W, H, pad, xTicks, yTicks,
+      function (v) { return fmtTick(v, yt.step); }, "반응 시간 (분)", "pH", {});
+
+    // 초기 pH 참고선
+    ctx.save();
+    ctx.strokeStyle = "#d0d5dd";
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, yOf(state.ph)); ctx.lineTo(W - pad.r, yOf(state.ph)); ctx.stroke();
+    ctx.restore();
+
+    if (state.noise) {
+      ctx.beginPath();
+      for (let i = 0; i < times.length; i++) {
+        const y = yOf(Math.min(yMax, mean[i] + sd[i]));
+        if (i === 0) ctx.moveTo(xOf(times[i]), y); else ctx.lineTo(xOf(times[i]), y);
+      }
+      for (let i = times.length - 1; i >= 0; i--) {
+        ctx.lineTo(xOf(times[i]), yOf(Math.max(yMin, mean[i] - sd[i])));
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(124,58,237,.12)";
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = "rgba(124,58,237,.3)";
+    ctx.lineWidth = 1;
+    model.runs.forEach(function (r) {
+      path(ctx, seriesPts(times, r.pH, xOf, yOf));
+      ctx.stroke();
+    });
+
+    ctx.strokeStyle = "#7c3aed";
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = "round";
+    path(ctx, seriesPts(times, mean, xOf, yOf));
+    ctx.stroke();
+
+    const tg = model.summary.t_gel.n > 0 ? model.summary.t_gel.mean : null;
+    drawGelMarker(ctx, W, H, pad, xOf, tg);
+
+    charts.ph = { pad: pad, W: W, H: H, xOf: xOf, yOf: yOf, yMin: yMin, yMax: yMax };
+  }
+
+  function renderCharts() { drawO2(); drawPH(); if (hoverT !== null) drawHover(); }
+
+  /* ---------------- 호버 ---------------- */
+  const tooltip = el("tooltip");
+  function idxOf(t) {
+    const n = model.times.length;
+    const step = C.T_END / (n - 1);
+    return Math.min(n - 1, Math.max(0, Math.round(t / step)));
+  }
+  function drawHover() {
+    const i = idxOf(hoverT);
+    const t = model.times[i];
+    ["o2", "ph"].forEach(function (k) {
+      const c = charts[k];
+      if (!c) return;
+      const canvas = el(k === "o2" ? "chartO2" : "chartPh");
+      const ctx = canvas.getContext("2d");
+      const x = c.xOf(t);
+      ctx.save();
+      ctx.strokeStyle = "rgba(16,24,40,.35)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, c.pad.t); ctx.lineTo(x, c.H - c.pad.b); ctx.stroke();
+      ctx.setLineDash([]);
+      const yv = (k === "o2") ? model.mean.o2_mgL[i] : model.mean.pH[i];
+      ctx.beginPath(); ctx.arc(x, c.yOf(yv), 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = (k === "o2") ? "#0d9488" : "#7c3aed";
+      ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+    });
+    showHoverLabel();
+  }
+  function showHoverLabel() {
+    if (hoverT === null) { tooltip.classList.remove("show"); return; }
+    const i = idxOf(hoverT);
+    const t = model.times[i];
+    const o2 = model.mean.o2_mgL[i], o2s = model.sd.o2_mgL[i];
+    const ph = model.mean.pH[i], phs = model.sd.pH[i];
+    const uL = HydrogelCore.o2_drop_uL(o2 / C.M_O2, C.V_DROP_UL, model.summary.v_molar);
+    tooltip.innerHTML =
+      '<div class="tt-t">' + t.toFixed(1) + '분</div>' +
+      '<div class="tt-r"><span>O₂</span><span>' + o2.toFixed(1) + (state.noise ? " ± " + o2s.toFixed(1) : "") + ' mg/L</span></div>' +
+      '<div class="tt-r"><span>드롭당</span><span>' + uL.toFixed(2) + ' μL</span></div>' +
+      '<div class="tt-r"><span>pH</span><span>' + ph.toFixed(2) + (state.noise ? " ± " + phs.toFixed(2) : "") + '</span></div>';
+    tooltip.classList.add("show");
+  }
+  function placeTooltip(clientX, clientY) {
+    const r = tooltip.getBoundingClientRect();
+    let x = clientX + 14, y = clientY - r.height - 12;
+    if (x + r.width > window.innerWidth - 8) x = clientX - r.width - 14;
+    if (y < 8) y = clientY + 18;
+    tooltip.style.left = Math.max(8, x) + "px";
+    tooltip.style.top = Math.max(8, y) + "px";
+  }
+  function attachHover(canvas) {
+    let hideTimer = null;
+    const onMove = function (e) {
+      const rect = canvas.getBoundingClientRect();
+      const pad = layout(rect.width);
+      const x = e.clientX - rect.left;
+      const inner = rect.width - pad.l - pad.r;
+      if (x < pad.l - 12 || x > rect.width - pad.r + 12) { clear(); return; }
+      const t = Math.min(60, Math.max(0, ((x - pad.l) / inner) * 60));
+      hoverT = Math.round(t * 2) / 2;
+      renderCharts();
+      placeTooltip(e.clientX, e.clientY);
+      if (e.pointerType !== "mouse") {
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(clear, 2600);
+      }
+    };
+    const clear = function () {
+      hoverT = null;
+      tooltip.classList.remove("show");
+      renderCharts();
+    };
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerdown", onMove);
+    canvas.addEventListener("pointerleave", function (e) {
+      if (e.pointerType === "mouse") clear();
+    });
+  }
+
+  /* ---------------- CSV ---------------- */
+  function buildCSV() {
+    const cfg = model.cfg, pr = model.proto, s = model.summary;
+    const L = [];
+    const q = function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+    const line = function (arr) { return arr.join(","); };
+    L.push(q("GtnSH + CaO2 하이드로젤 — 대화형 가상 실험 기록"));
+    L.push(q("※ 문헌 반응속도론 기반 수치 시뮬레이션(가상 실험). 실제 제조·측정값이 아님."));
+    L.push(q("생성 시각") + "," + q(new Date().toLocaleString("ko-KR")));
+    L.push("");
+    L.push(q("[조건]") + "," + q("값") + "," + q("단위"));
+    L.push(q("CaO2 질량") + "," + cfg.caO2_mg + "," + q("mg"));
+    L.push(q("Buffer B 부피") + "," + cfg.bufferB_ul + "," + q("μL"));
+    L.push(q("GtnSH 드롭 농도") + "," + cfg.gtnsh_wt + "," + q("wt%"));
+    L.push(q("GtnSH 원액 농도") + "," + pr.gtnsh_stock_wt.toFixed(3) + "," + q("wt%"));
+    L.push(q("드롭 총 부피") + "," + pr.V_drop_ul + "," + q("μL (GtnSH 90 + CaO2 10)"));
+    L.push(q("드롭 내 CaO2 질량") + "," + pr.caO2_drop_mg.toFixed(4) + "," + q("mg"));
+    L.push(q("드롭 내 CaO2 농도") + "," + pr.caO2_drop_mg_per_mL.toFixed(4) + "," + q("mg/mL"));
+    L.push(q("C0 (CaO2)") + "," + pr.C0_mM.toFixed(4) + "," + q("mM"));
+    L.push(q("SH0 (티올)") + "," + pr.SH0_mM.toFixed(4) + "," + q("mM"));
+    L.push(q("반응 온도") + "," + cfg.temp_c + "," + q("℃"));
+    L.push(q("초기 pH") + "," + cfg.pH0 + "," + q("-"));
+    L.push(q("반복 횟수") + "," + cfg.replicates + "," + q("회 (오차 " + (cfg.noise ? "포함" : "미포함") + ")"));
+    L.push(q("난수 시드") + "," + cfg.seed + "," + q("-"));
+    L.push("");
+    L.push(q("[요약]") + "," + q("평균") + "," + q("표준편차") + "," + q("단위"));
+    L.push(q("60분 누적 O2") + "," + s.o2_60.mean.toFixed(3) + "," + s.o2_60.sd.toFixed(3) + "," + q("mg/L"));
+    L.push(q("드롭당 O2") + "," + s.o2_ul.mean.toFixed(3) + "," + s.o2_ul.sd.toFixed(3) + "," + q("μL/drop"));
+    L.push(q("최종 pH") + "," + s.pH_end.mean.toFixed(3) + "," + s.pH_end.sd.toFixed(3) + "," + q("-"));
+    L.push(q("ΔpH") + "," + s.dpH.toFixed(3) + "," + q("") + "," + q("-"));
+    L.push(q("젤화 시간") + "," +
+      (s.t_gel.n ? s.t_gel.mean.toFixed(2) : q("젤화 없음")) + "," +
+      (s.t_gel.n > 1 ? s.t_gel.sd.toFixed(2) : q("")) + "," + q("분"));
+    L.push(q("60분 가교 농도 X") + "," + s.X_60.mean.toFixed(3) + "," + s.X_60.sd.toFixed(3) + "," + q("mM"));
+    L.push(q("반복별 젤화 시간") + "," +
+      model.runs.map(function (r) { return r.t_gel_min === null ? "없음" : r.t_gel_min.toFixed(2); }).join(" / ") + "," + q("") + "," + q("분"));
+    L.push("");
+    L.push(q("[시계열] 0.5분 간격 · 반복별 곡선"));
+    const head = ["시간(분)"];
+    for (let r = 0; r < model.runs.length; r++) head.push("O2_" + (r + 1) + "회(mg/L)");
+    head.push("O2_평균(mg/L)", "O2_SD");
+    for (let r = 0; r < model.runs.length; r++) head.push("pH_" + (r + 1) + "회");
+    head.push("pH_평균", "pH_SD", "드롭당O2_평균(μL)");
+    L.push(head.join(","));
+    for (let i = 0; i < model.times.length; i++) {
+      const row = [model.times[i].toFixed(1)];
+      for (let r = 0; r < model.runs.length; r++) row.push(model.runs[r].o2_mgL[i].toFixed(4));
+      row.push(model.mean.o2_mgL[i].toFixed(4), (model.sd.o2_mgL[i] || 0).toFixed(4));
+      for (let r = 0; r < model.runs.length; r++) row.push(model.runs[r].pH[i].toFixed(4));
+      row.push(model.mean.pH[i].toFixed(4), (model.sd.pH[i] || 0).toFixed(4));
+      row.push(model.mean.o2_ul[i].toFixed(4));
+      L.push(row.join(","));
+    }
+    return "\ufeff" + L.join("\r\n") + "\r\n";
+  }
+
+  function downloadCSV() {
+    const text = buildCSV();
+    const name = "hydrogel_run_CaO2_" + state.caO2.toFixed(1) + "mg_B" + Math.round(state.buf) +
+      "uL_G" + state.gtn.toFixed(1) + "wt_T" + state.temp.toFixed(1) + "C_pH" + state.ph.toFixed(2) + ".csv";
+    try {
+      const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+      if (window.navigator && window.navigator.msSaveOrOpenBlob) {
+        window.navigator.msSaveOrOpenBlob(blob, name);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+    } catch (err) {
+      const w = window.open("", "_blank");
+      if (w) { w.document.write("<pre style='white-space:pre-wrap;font-size:12px'>" + text.replace(/</g, "&lt;") + "</pre>"); }
+    }
+  }
+
+  /* ---------------- 이벤트 배선 ---------------- */
+  function bindRange(key) {
+    const id = SPEC[key].id;
+    const rangeEl = el(id + "Range"), numEl = el(id + "Num");
+    rangeEl.addEventListener("input", function () { setState(key, +rangeEl.value); });
+    // input 이 오지 않는 환경을 위한 보조 경로(손을 뗄 때 change 가 온다)
+    rangeEl.addEventListener("change", function () { setState(key, +rangeEl.value); });
+    numEl.addEventListener("input", function () {
+      if (numEl.value === "" || numEl.value === "-") return;
+      const v = clamp(+numEl.value, SPEC[key]);
+      if (v !== null) { state[key] = v; rangeEl.value = String(v); paintRange(rangeEl); scheduleCompute(); }
+    });
+    numEl.addEventListener("change", function () { setState(key, +numEl.value); });
+    numEl.addEventListener("blur", function () { setState(key, +numEl.value, { compute: false }); });
+  }
+
+  function fillConditionSelect() {
+    const sel = el("condSelect");
+    HydrogelCore.CONDITIONS.forEach(function (c) {
+      const o = document.createElement("option");
+      o.value = c.cond_id;
+      o.textContent = c.cond_id + " · CaO₂ " + c.dropConc.toFixed(2) + " mg/mL · GtnSH " +
+        c.gtnsh_wt.toFixed(0) + " wt%" + (c.cond_id.charAt(0) === "A" ? " · Buffer B " + c.bufferB_ul + " μL" : "");
+      o.dataset.cond = JSON.stringify({ cao2: c.caO2_mg, buf: c.bufferB_ul, gtn: c.gtnsh_wt, id: c.cond_id });
+      sel.appendChild(o);
+    });
+  }
+
+  function init() {
+    fillConditionSelect();
+    Object.keys(SPEC).forEach(bindRange);
+    syncAllInputs();
+
+    document.querySelectorAll(".chip[data-buf]").forEach(function (b) {
+      b.addEventListener("click", function () { setState("buf", +b.dataset.buf); });
+    });
+    el("campBtn").addEventListener("click", function () {
+      state.caO2 = 1.2; state.buf = 120; state.gtn = 4.0; state.temp = 37; state.ph = 7.4;
+      el("condSelect").value = "";
+      syncAllInputs(); scheduleCompute();
+    });
+    el("condSelect").addEventListener("change", function (e) {
+      if (!e.target.value) return;
+      const d = JSON.parse(e.target.selectedOptions[0].dataset.cond);
+      state.caO2 = d.cao2; state.buf = d.buf; state.gtn = +d.gtn.toFixed(1);
+      syncAllInputs(); scheduleCompute();
+    });
+    el("noiseToggle").addEventListener("change", function (e) {
+      state.noise = e.target.checked; scheduleCompute();
+    });
+    el("reseedBtn").addEventListener("click", function () {
+      state.seedOffset = (state.seedOffset + 1) % 9973;
+      scheduleCompute();
+    });
+    el("csvBtn").addEventListener("click", downloadCSV);
+
+    attachHover(el("chartO2"));
+    attachHover(el("chartPh"));
+
+    let rt = null;
+    const onResize = function () {
+      if (rt) clearTimeout(rt);
+      rt = setTimeout(function () { if (model) renderCharts(); }, 120);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+
+    runCompute();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
